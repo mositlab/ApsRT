@@ -190,6 +190,10 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm
                         {
                             var delta = SessionLink.MasterDataLinks.OrdersMasterData.AllOrders[x.Key].Deadline - ordersEnd[x.Key]; // Получаем дельту - из дедлайна вычитаем реальную дату завершения.
                                                                                                                                    // Если дельта больше 0, то заказ НЕ сорван. Если же меньше, то сорван (потому что закончился ПОЗЖЕ дедлайна).
+                            
+                            // По просьбе ПДО - если высокий приоритет - ВСЕГДА ВПЕРЕД
+                            return true;
+
 
                             // Если заказ сорван - то я в любом случае оставляю его НУЖНЫМ, приоритетным.
                             if (delta.Ticks < 0) return true;
