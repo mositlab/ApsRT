@@ -1,5 +1,4 @@
-﻿using InfimumMES.Rechanges.Hoppers;
-using ApsRT.Core.Centers.Hoppers;
+﻿using ApsRT.Core.Centers.Hoppers;
 using ApsRT.Core.Hoppers;
 using ApsRT.Core.Orders;
 using ApsRT.Core.Planning.ParallelPlanning;
@@ -11,6 +10,7 @@ using UniversalPack;
 using UniversalPack.Attributes;
 using UniversalPack.Common.DataLoader;
 using Uco = UniversalPack.Common.CodedObject<System.Guid, string>;
+using ApsRT.Rechanges.Hoppers;
 
 namespace ApsRT.Core.Stages.Hoppers
 {

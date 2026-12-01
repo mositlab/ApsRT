@@ -24,12 +24,13 @@ namespace ApsRT.Core.Rechanges
                 case nameof(GetVspomTaraCount): return 4;
                 case nameof(GetNormTaraCount): return 5;
                 case nameof(GetAllOtdTaraCount): return 6;
+                case nameof(GetMaterial0): return 7;
                 default: return -1;
             }
         }
 
         public static
-        Func<int, Stage, RechangesEngineData, Type, int, PropsLinkerClass, object>[] MethodsArray = new Func<int, Stage, RechangesEngineData, Type, int, PropsLinkerClass, object>[7]
+        Func<int, Stage, RechangesEngineData, Type, int, PropsLinkerClass, object>[] MethodsArray = new Func<int, Stage, RechangesEngineData, Type, int, PropsLinkerClass, object>[8]
         {
             GetOperVid,
             GetPlacesCount,
@@ -38,22 +39,25 @@ namespace ApsRT.Core.Rechanges
             GetVspomTaraCount,
             GetNormTaraCount,
             GetAllOtdTaraCount,
+            GetMaterial0
         };
 
-        public static bool[] ThisMethodIsDynamic = new bool[]
+        public static bool[] ThisMethodIsDynamic = new bool[8]
         {
             false,
             false,
             true,
             true,
+            false,
             false,
             false,
             false
         };
 
         public static
-        Func<Stage, int>[] MethodsValuesCountArray = new Func<Stage, int>[7]
+        Func<Stage, int>[] MethodsValuesCountArray = new Func<Stage, int>[8]
         {
+            (x) => 1,
             (x) => 1,
             (x) => 1,
             (x) => 1,
@@ -63,7 +67,7 @@ namespace ApsRT.Core.Rechanges
             (x) => 1
         };
 
-
+        // 0 - переналадки, 1 - материалы для них
         public static int[] MethodsTableTypesArray = new int[]
         {
             0,
@@ -72,8 +76,30 @@ namespace ApsRT.Core.Rechanges
             0,
             0,
             0,
+            0,
             0
         };
+
+        /*
+         Как получать данные таким образом? Ну например во: 
+         */
+
+        // Получит вид операции
+        static object GetOperVid(int criteriaIndex, Stage link, RechangesEngineData engineData, Type type, int valueIndex, PropsLinkerClass propLink)
+        {
+            if (type == typeof(float?)) return null;
+            if (type == typeof(string)) return link.OperationVid.Label;
+            return link.OperationVid.Code;
+        }
+
+        // Получит количество мест
+        static object GetPlacesCount(int criteriaIndex, Stage which, RechangesEngineData engineData, Type type, int valueIndex, PropsLinkerClass propLink)
+        {
+            if (type == typeof(Guid?)) return null;
+            if (type == typeof(string)) return which.PlacesCount.ToString();
+            return (float)which.PlacesCount;
+        }
+
 
         private static object GetNormTaraCount(int criteriaIndex, Stage operation, RechangesEngineData data, Type type, int arg4, PropsLinkerClass propLink)
         {
@@ -147,26 +173,6 @@ namespace ApsRT.Core.Rechanges
         }
 
 
-        /*
-         Как получать данные таким образом? Ну например во: 
-         */
-
-        // Получит вид операции
-        static object GetOperVid(int criteriaIndex, Stage link, RechangesEngineData engineData, Type type, int valueIndex, PropsLinkerClass propLink)
-        {
-            if (type == typeof(float?)) return null;
-            if (type == typeof(string)) return link.OperationVid.Label;
-            return link.OperationVid.Code;
-        }
-
-        // Получит количество мест
-        static object GetPlacesCount(int criteriaIndex, Stage which, RechangesEngineData engineData, Type type, int valueIndex, PropsLinkerClass propLink)
-        {
-            if (type == typeof(Guid?)) return null;
-            if (type == typeof(string)) return which.PlacesCount.ToString();
-            return (float)which.PlacesCount;
-        }
-
         // Получит часы простоя
         static object GetProstoi(int criteriaIndex, Stage which, RechangesEngineData engineData, Type type, int valueIndex, PropsLinkerClass propLink)
         {
@@ -180,6 +186,28 @@ namespace ApsRT.Core.Rechanges
             value = MathF.Max(0, value);
             if (type == typeof(string)) return value.ToString();
             return value;
+        }
+
+        static object GetMaterial0(int criteriaIndex, Stage which, RechangesEngineData engineData, Type type, int valueIndex, PropsLinkerClass propLink)
+        {
+            if (/*engineData == null ||*/ which.StageMaterialsInfo == null || which.StageMaterialsInfo.UsedMaterials == null || which.StageMaterialsInfo.UsedMaterials.Count == 0)
+            {
+                if (type == typeof(string)) return "0";
+                if (type == typeof(Guid?)) return null;
+                return .0f;
+            }
+
+            if (type == typeof(Guid?))
+            {
+                var BakedMaterials = which.SessionLink.MasterDataLinks.RechangesMasterData.BakedMaterials;
+                if (which.StageMaterialsInfo.UsedMaterials.FindIndex(mat => mat.AsMaterialUcoData().Nomenklature == BakedMaterials[0]) > -1) return BakedMaterials[0].Code;
+
+                return null;
+
+            }
+
+            if (type == typeof(string)) return "0";
+            return .0f;
         }
 
     }

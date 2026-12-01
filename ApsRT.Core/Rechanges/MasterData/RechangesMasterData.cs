@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using InfimumMES;
 using UniversalPack.Data.Entities;
 using System.Diagnostics.PerformanceData;
 using UniversalPack.Extensions;
@@ -118,6 +117,8 @@ namespace ApsRT.Core.Rechanges.MasterData
                     >
                 >
             > RechangesCashe = new();
+
+        internal Dictionary<int, Uco> BakedMaterials = new();
 
         internal void ClearRechangesInfo()
         {

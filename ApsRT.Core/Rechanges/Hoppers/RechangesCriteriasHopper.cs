@@ -2,6 +2,7 @@
 using ApsRT.Core.Rechanges;
 using ApsRT.Core.Rechanges.MasterData;
 using ApsRT.Core.Session;
+using ApsRT.Rechanges.Hoppers;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -14,7 +15,7 @@ using UniversalPack.Extensions;
 
 namespace ApsRT.Core.Rechanges.Hoppers
 {
-    [Hopper(Label = "Критерии переналадок", IsDirectory = false, IsMultiple = false, UsesGuid = false, MustBeFilledWithData = true)]
+    [Hopper(Label = "Критерии переналадок", IsDirectory = false, IsMultiple = false, UsesGuid = false, MustBeFilledWithData = true, NeededHoppers = new[] { nameof(BakedMaterialsHopper) })]
     internal class RechangesCriteriasHopper : IHopperInterface
     {
         RechangesMasterData RechangesMasterData;

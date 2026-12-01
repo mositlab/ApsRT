@@ -13,7 +13,7 @@ using UniversalPack.Common.DataLoader;
 using UniversalPack.Extensions;
 using Uco = UniversalPack.Common.CodedObject<System.Guid, string>;
 
-namespace InfimumMES.Rechanges.Hoppers
+namespace ApsRT.Rechanges.Hoppers
 {
     [Hopper(Label = "Переналадки", LoadWhenOnZadel = false, LoadWhenOnPart = false, IsDirectory = false, IsMultiple = true, MustBeFilledWithData = true, UsesGuid = false,
         NeededHoppers = new[] { nameof(CentersParamsHopper), nameof(RechangesCriteriasHopper)/*"CharsRC", "Opers", "AltRCs"*/ })]
