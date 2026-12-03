@@ -31,10 +31,12 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
 
         public bool NeedsToBeFirst;
 
+        public bool IsFromSameOneOtdTaraGroup;
+
         public TimeSpan SumTimeFromPrevs;
         public TimeSpan ProstoiOnNextStages;
 
-        public RTempResult(TimeSpan rechanges, TimeSpan deltaFromStart, TimeSpan deltaFromStartNoOp, TimeSpan deltaFromDeadline/*, TimeSpan deltaFromDeadlineHeuristic*/, int OrderPriority, bool isFromSameOrder, int level, float totalCost, int errorsCount, double operCount, int transferTime, bool itsParr, TimeSpan prostoi, bool needsToBeFirst, TimeSpan? deltaFromPrevResult, TimeSpan sumTimeFromPrevs, TimeSpan prostoiOnNextStages)
+        public RTempResult(TimeSpan rechanges, TimeSpan deltaFromStart, TimeSpan deltaFromStartNoOp, TimeSpan deltaFromDeadline/*, TimeSpan deltaFromDeadlineHeuristic*/, int OrderPriority, bool isFromSameOrder, int level, float totalCost, int errorsCount, double operCount, int transferTime, bool itsParr, TimeSpan prostoi, bool needsToBeFirst, bool isFromSameOneOtdTaraGroup, TimeSpan? deltaFromPrevResult, TimeSpan sumTimeFromPrevs, TimeSpan prostoiOnNextStages)
         {
             Rechanges = rechanges;
             DeltaFromStart = deltaFromStart;
@@ -58,6 +60,8 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
 
             SumTimeFromPrevs = sumTimeFromPrevs;
             ProstoiOnNextStages = prostoiOnNextStages;
+
+            IsFromSameOneOtdTaraGroup = isFromSameOneOtdTaraGroup;
         }
 
         public bool IsBetterThanOther(RTempResult otherResult, bool NoSteps)
@@ -69,6 +73,9 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
 
             if (NeedsToBeFirst && !otherResult.NeedsToBeFirst) return true;
             if (!NeedsToBeFirst && otherResult.NeedsToBeFirst) return false;
+
+            if (IsFromSameOneOtdTaraGroup && !otherResult.IsFromSameOrder) return true;
+            if (!IsFromSameOneOtdTaraGroup && otherResult.IsFromSameOrder) return false;
 
             if (TransferTime < otherResult.TransferTime) return true;
             if (TransferTime > otherResult.TransferTime) return false;

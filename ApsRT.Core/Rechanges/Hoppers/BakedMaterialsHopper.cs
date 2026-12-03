@@ -15,7 +15,7 @@ using Uco = UniversalPack.Common.CodedObject<System.Guid, string>;
 
 namespace ApsRT.Rechanges.Hoppers
 {
-    [Hopper(Label = "Запеченные материалы", LoadWhenOnZadel = false, LoadWhenOnPart = false, IsDirectory = false, IsMultiple = false, MustBeFilledWithData = false, UsesGuid = false)]
+    [Hopper(Label = "Запеченные материалы", IsDirectory = false, IsMultiple = false, MustBeFilledWithData = false, UsesGuid = false)]
     internal class BakedMaterialsHopper : IHopperInterface
     {
 

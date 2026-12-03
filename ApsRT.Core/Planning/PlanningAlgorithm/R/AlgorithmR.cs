@@ -59,6 +59,8 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
 
         Dictionary<int, Uco> OneRCGroupsForR = new (); // Ограничители "На Одном РЦ"
 
+        Dictionary<int, Uco> OneOtdTaraForR = new(); // Ограничители "ОдинОтдРЦ"
+
         int FixedCompleted = 0, VPZCompleted = 0;
 
         public int NeedsToBeFirstCounter = 0;
@@ -70,6 +72,15 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
                 && firstMod.BlockLink.PoolLink.ModIDToOnOneRCGroupID.TryGetValue(firstMod.ModID, out var groupID1))
             {
                 OneRCGroupsForR.TryAdd(groupID1, center);
+            }
+        }
+
+        void AddOneTaraData(PlanSimulatorMod firstMod, Uco center)
+        {
+
+            if (firstMod.OneOtdTaraRestrictionGroup != -1)
+            {
+                OneOtdTaraForR.TryAdd(firstMod.OneOtdTaraRestrictionGroup, center);
             }
         }
 
@@ -136,6 +147,7 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
             UpdateTaraOnMod(firstMod, tara, max, false);
             block.SetCenter(center, 0);
             AddOneRCData(firstMod, center);
+            AddOneTaraData(firstMod, center);
             BlocksDependingOnCenter[center].Add(block);
             LinearPlan.Add(block);
             ExistingBlocks.Add(block);
@@ -177,6 +189,8 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
             AddFixedOrVPZ(firstMod, true);
 
             AddOneRCData(firstMod, center);
+
+            AddOneTaraData(firstMod, center);
 
             var level = block.Lists[0].FirstOperJust.Level;
             GroupedByLevel[level].Remove(block);
@@ -309,6 +323,12 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
                 && mod.BlockLink.PoolLink.OnOneRCGroupData.TryGetValue(dataID, out var dataORC))
                 {
                     PossibleRCsHere = PossibleRCsHere.AsValueEnumerable().Intersect(dataORC.PossibleRCs).ToHashSet();
+                }
+
+                // Если есть и это - тоже оцениваем на всякий случай, хотя не факт, что это надо! Потому что это не критично, в отличие от "НаОдномРЦ"
+                if (mod.PlanSimulatorOneOtdTaraRstrData != null && mod.PlanSimulatorOneOtdTaraRstrData.PossibleRCs != null)
+                {
+                    PossibleRCsHere = PossibleRCsHere.AsValueEnumerable().Intersect(mod.PlanSimulatorOneOtdTaraRstrData.PossibleRCs).ToHashSet();
                 }
 
                 bool Can1 = TaraSearchEngine.GetAllVariantsForThese(mod, out data, new SumIsPossibleOptions(false)
@@ -1153,7 +1173,7 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
                     if (timeTransfer < 0) timeTransfer = 0;
 
                     RTempResult localResult = new RTempResult(TimeSpan.Zero /*переналадки уже уплочены*/, dateOfEnd - basisLink.StartOfPlanningDate, TimeSpan.FromSeconds(parrBlockVariant.crit1), minDeadline - dateOfEnd/*parrBlockVariant.crit1*/, mod.WorstOrderPriority, IsFromSameOrder, mod.FirstOperJust.Level, localResult0, 0, mod.Count, timeTransfer/*, mod.BlockLink.PoolLink.RecommendedTara.TryGetValue(mod, out var recTara) && recTara == currentTara*/, true, parrBlockVariant.prostoi,
-                        mod.BlockLink.NeedsToBeFirst, mod.FirstOperJust.PrevDateTime.HasValue ? (parrBlockVariant.block.Lists[0].DateOfStart[0] - mod.FirstOperJust.PrevDateTime) : null, mod.BlockLink.SumTimeToPrevs, mod.BlockLink.ProstoiOnNextStages);
+                        mod.BlockLink.NeedsToBeFirst, false, mod.FirstOperJust.PrevDateTime.HasValue ? (parrBlockVariant.block.Lists[0].DateOfStart[0] - mod.FirstOperJust.PrevDateTime) : null, mod.BlockLink.SumTimeToPrevs, mod.BlockLink.ProstoiOnNextStages);
 
                     lock (locker)
                     {
@@ -1250,12 +1270,29 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
         {
             List<Uco> allowedRC = null;
             Uco? neededThisRC = null;
+
+
+            if (mod.OneOtdTaraRestrictionGroup != -1 && OneOtdTaraForR.TryGetValue(mod.OneOtdTaraRestrictionGroup, out var oneTaraRC))
+            {
+                neededThisRC = oneTaraRC;
+                allowedRC = mod.PlanSimulatorOneOtdTaraRstrData.PossibleRCs;
+            }
+
             int groupID1 = -1;
+
+
             if (mod.FirstOperJust.OnOneRC && mod.BlockLink.PoolLink.ModIDToOnOneRCGroupID.TryGetValue(mod.ModID, out groupID1))
             {
-                allowedRC = mod.BlockLink.PoolLink.OnOneRCGroupData[groupID1].PossibleRCs;
+                var res = mod.BlockLink.PoolLink.OnOneRCGroupData[groupID1].PossibleRCs;
+                if (allowedRC == null)
+                    allowedRC = res;
+                else
+                    allowedRC = allowedRC.Intersect(res).ToList();
             }
-            if (groupID1 != -1 && OneRCGroupsForR.TryGetValue(groupID1, out var oneGroupRC)) neededThisRC = oneGroupRC;
+            if (groupID1 != -1 && OneRCGroupsForR.TryGetValue(groupID1, out var oneGroupRC)) neededThisRC = oneGroupRC; // Перезаписываем, потому что это важнее
+
+
+
             return (allowedRC, neededThisRC);
         }
 
@@ -1407,6 +1444,11 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
 
                     bool IsFromSameOrder = list.Count > 0 ? list[^1].Lists.Any(list => list.StagesAsNormal.Any(stage => orders.Contains(stage.OrderLink.OrderID))) : false;
 
+                    bool IsFromSameOneOtdTaraGroup = (mod.OneOtdTaraRestrictionGroup != -1 && list.Count > 0) ?
+                        (list[^1].Lists.Any(list => list.OneOtdTaraRestrictionGroup == mod.OneOtdTaraRestrictionGroup)
+                        && (!OneOtdTaraForR.TryGetValue(mod.OneOtdTaraRestrictionGroup, out var NeededRCHere) || NeededRCHere == currentCenter))
+                        : false;
+
                     RTempResult localResult = new RTempResult(
                         localResultData.Rechanges,
                         localResultData.TotalTime,
@@ -1419,6 +1461,7 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm.R
                         errors, mod.Count, localResultData.timeTransferLeft,
                         false, localResultData.prostoi,
                         mod.BlockLink.NeedsToBeFirst,
+                        IsFromSameOneOtdTaraGroup,
                         mod.FirstOperJust.PrevDateTime.HasValue ? ((startDate + localResultData.prostoi + localResultData.Rechanges) - mod.FirstOperJust.PrevDateTime) : null,
                         mod.BlockLink.SumTimeToPrevs, mod.BlockLink.ProstoiOnNextStages
                         //mod.BlockLink.PoolLink.RecommendedTara.TryGetValue(mod, out var recTara) && recTara == (ForceThisTara ? currentTara : tara)

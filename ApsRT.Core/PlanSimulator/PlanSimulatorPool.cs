@@ -5,6 +5,7 @@ using ApsRT.Core.Planning.PlanningAlgorithm;
 using ApsRT.Core.Settings;
 using ApsRT.Core.Stages;
 using ApsRT.Core.Taras.TaraSearchEngine;
+using DocumentFormat.OpenXml.Office2010.ExcelAc;
 using Google.OrTools.ConstraintSolver;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Newtonsoft.Json.Linq;
@@ -276,26 +277,49 @@ namespace ApsRT.Core.PlanSimulator
 
                 return false;
 
-            }))
-                .Select(MOD => MOD.NextMods); // Без затей пока выбираем след моды
+            }));
+                //.Select(MOD => MOD.NextMods); // Без затей пока выбираем след моды
 
-            foreach (var groupToCheck in neededMods)
+            foreach (var modToCheck in neededMods)
             {
-                // Для каждого 
-                var groupID = OneOtdTaraRestrictionsData.Count;
+                var nextModsGroups = modToCheck.NextMods
+                    .Where(MOD => MOD.StagesAsNormal.Any(x => x.OneOtdTara)) // Отберём только те, у которых проставлен нужный признак
+                    .GroupBy(MOD => MOD.FirstOperJust.OperationVid); // Группируем по виду операции
 
-                var data = new PlanSimulatorOneOtdTaraRstrData(PoolSize);
-
-                foreach (var next in groupToCheck)
+                foreach (var group in nextModsGroups)
                 {
-                    next.OneOtdTaraRestrictionGroup = groupID;
-                    next.PlanSimulatorOneOtdTaraRstrData = data;
+                    var groupID = OneOtdTaraRestrictionsData.Count;
+                    var data = new PlanSimulatorOneOtdTaraRstrData(PoolSize);
 
-                    data.AllModsInGroup.Add(next);
+
+                    List<Uco> PossibleRCs = null;
+
+                    foreach (var mod in group)
+                    {
+                        mod.OneOtdTaraRestrictionGroup = groupID;
+                        mod.PlanSimulatorOneOtdTaraRstrData = data;
+
+                        data.AllModsInGroup.Add(mod);
+
+                        if (PossibleRCs == null)
+                            PossibleRCs = mod.PossibleRCsHere;
+                        else
+                            PossibleRCs = PossibleRCs.Intersect(mod.PossibleRCsHere).ToList();
+                    }
+
+                    data.PossibleRCs = PossibleRCs.Count == 0 ? null : PossibleRCs;
+
+                    OneOtdTaraRestrictionsData.Add(groupID, data); // Пока тоже заглушка
                 }
-
-                OneOtdTaraRestrictionsData.Add(groupID, data); // Пока тоже заглушка
             }
+
+            //foreach (var groupToCheck in neededMods)
+            //{
+            //    // Для каждого 
+
+
+
+            //}
 
         }
 

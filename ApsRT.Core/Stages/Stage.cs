@@ -170,6 +170,9 @@ namespace ApsRT.Core.Stages
         [DataRecordColumn("НаОдномРЦ", DataRecordColumnAttribute.CustomConversionModes.StringToBooleanIsYes, true)]
         public bool OnOneRC { get; set; }
 
+        [DataRecordColumn("ОграничениеОднойОтдающейТары", DataRecordColumnAttribute.CustomConversionModes.StringToBooleanIsYes, true)]
+        public bool OneOtdTara { get; set; }
+
         [DataRecordColumn("ВозможноПропуститьВыполнение", DataRecordColumnAttribute.CustomConversionModes.StringToBooleanIsYes, true)]
         public bool CanBePassed { get; set; }
 
