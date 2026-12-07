@@ -441,6 +441,8 @@ namespace ApsRT.Core.Centers.MasterData
 
             do
             {
+
+                NeedToCalc = false;
                 currentEnd = start.AddSeconds(duration); // В любом цикле начинаем отсюда
                 for (int i = startSearchFrom; i < list.Count; i++)
                 {
@@ -452,7 +454,6 @@ namespace ApsRT.Core.Centers.MasterData
                     if (currentEnd < interval.When)
                     {
                         next = i;
-                        NeedToCalc = false;
                         break; // Уже не надо.
                     }
 
@@ -467,6 +468,7 @@ namespace ApsRT.Core.Centers.MasterData
                             // Это целая нерабочая смена, нужно двигать всё
                             start = interval.When + interval.Time;
                             startSearchFrom = i + 1; // Мы начнём со следующего 
+                            NeedToCalc = true;
                             break; // Сбрасываем цикл
                         }
                         else
@@ -475,6 +477,7 @@ namespace ApsRT.Core.Centers.MasterData
                         }
                         catchedIntervals.Add(i);
                         next = i + 1; // Сохраняем следующий интервал
+                        //if (next == list.Count) NeedToCalc = false;
                     }
 
                 }
