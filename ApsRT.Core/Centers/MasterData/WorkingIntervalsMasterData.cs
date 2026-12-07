@@ -1,4 +1,5 @@
-﻿using ApsRT.Core.Planning;
+﻿using ApsRT.Core.Centers.Hoppers;
+using ApsRT.Core.Planning;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
@@ -19,30 +20,406 @@ namespace ApsRT.Core.Centers.MasterData
             SessionLink = session;
         }
 
-        public void ClearAll()
+        #region Смены
+        public void ClearSmenas()
         {
-            //PreparedRCFixingData.Clear();
-            //CentersFixingTime.Clear();
-            CachedModellingsFullDurations.Clear();
+            SavedSmenasList.Clear();
+            PreparedSmenas = null;
         }
+
+        Dictionary<(Uco RC, DateTime Date, Uco Smena, TimeSpan Start), Smena> SavedSmenasList = new();
+
+        public class Smena
+        {
+            public Uco Id;
+            public DateTime Date;
+            public TimeSpan From, To;
+            public List<Worker> Workers;
+        }
+
+        public struct Worker
+        {
+            public string Name, Post;
+
+            public Worker(string name, string post)
+            {
+                Name = name;
+                Post = post;
+            }
+        }
+
+        public void AddSmena(SmenaDataLoaderModel model)
+        {
+            AddSmena(model.CenterName, model.Date, model.Smena, model.Start, model.End, model.Name, model.Post);
+        }
+
+        public void AddSmena(Uco center, DateTime date, Uco smena, TimeSpan? from, TimeSpan? to, string who, string post)
+        {
+            //if (!from.HasValue)
+            //{
+            //    ;
+            //}
+            //if (!to.HasValue)
+            //{
+            //    ;
+            //}
+            //if (from == TimeSpan.Zero && from == to)
+            if (!from.HasValue || !to.HasValue)
+            {
+                //to = TimeSpan.FromHours(24);
+                return;
+            }
+            var key = (center, date, smena, from.Value);
+            if (SavedSmenasList.TryGetValue(key, out var smenaClass))
+            {
+                smenaClass.Workers.Add(new Worker(who, post));
+            }
+            else
+            {
+                SavedSmenasList.Add(key, new Smena()
+                {
+                    Id = smena,
+                    Date = date,
+                    From = from.Value,
+                    To = to.Value,
+                    Workers = new List<Worker>()
+                    {
+                        new Worker(who, post)
+                    }
+                });
+            }
+        }
+
+        FrozenDictionary<Uco, List<Smena>> PreparedSmenas;
+
+        public void PostProcessSmenas()
+        {
+            var groupsByRC = SavedSmenasList.GroupBy(x => x.Key.RC);
+
+            //Dictionary<Uco, List<Smena>> final = new();
+
+            //foreach (var group in groupsByRC)
+            //{
+            //    final.Add(group.Key, group
+            //    .OrderBy(x => x.Value.Date)
+            //    .ThenBy(x => x.Value.From)
+            //    .Select(x => x.Value).ToList());
+            //}
+
+            //PreparedSmenas = final.ToFrozenDictionary();
+
+            PreparedSmenas = groupsByRC.ToFrozenDictionary(group => group.Key, group => group
+                .OrderBy(x => x.Value.Date)
+                .ThenBy(x => x.Value.From)
+                .Select(x => x.Value).ToList());
+        }
+
+        #endregion
+
+
+        Dictionary<Uco, List<(DateTime from, DateTime to)>> WorkingIntervalsTemp = new();
+        Dictionary<Uco, List<(DateTime from, DateTime to)>> NonWorkingIntervalsTemp = new();
+
+        internal void LoadWorkingTime(Uco Center, DateTime from, DateTime to)
+        {
+            if (WorkingIntervalsTemp.ContainsKey(Center))
+            {
+                WorkingIntervalsTemp[Center].Add((from, to));
+            }
+            else
+            {
+                WorkingIntervalsTemp.Add(Center, new() { (from, to) });
+            }
+        }
+
+        internal void LoadNonWorkingTime(Uco Center, DateTime from, DateTime to)
+        {
+            if (NonWorkingIntervalsTemp.ContainsKey(Center))
+            {
+                NonWorkingIntervalsTemp[Center].Add((from, to));
+            }
+            else
+            {
+                NonWorkingIntervalsTemp.Add(Center, new() { (from, to) });
+            }
+        }
+
+        // Просто инвертируем рабочие интервалы
+        void PostProcess_1()
+        {
+
+            Dictionary<Uco, List<(DateTime When, TimeSpan Time, Smena Smena)>> WorkingIntervalsTemp2 = new();
+            foreach (var unSortedCenter in WorkingIntervalsTemp)
+            {
+                var center = unSortedCenter.Value.OrderBy(x => x.from).ToArray();
+                for (var i = 0; i < center.Length - 1; i++)
+                {
+                    var start = center[i].to;
+                    var end = center[i + 1].from;
+                    var span = end - start;
+                    if (WorkingIntervalsTemp2.TryGetValue(unSortedCenter.Key, out var list))
+                    {
+                        list.Add((start, span, null));
+                    }
+                    else
+                    {
+                        WorkingIntervalsTemp2.Add(unSortedCenter.Key, new() { (start, span, null) });
+                    }
+                }
+            }
+            CentersFixingTime = WorkingIntervalsTemp2.ToFrozenDictionary();
+            WorkingIntervalsTemp = null;
+        }
+
+        public void MergeCentersFixingTime(Dictionary<Uco, List<(DateTime from, DateTime to)>> additional)
+        {
+            var result = new Dictionary<Uco,
+                List<(DateTime When, TimeSpan Time, Smena Smena)>>();
+
+            var allCenters = CentersFixingTime.Keys
+                .Union(additional.Keys)
+                .Distinct();
+
+            foreach (var center in allCenters)
+            {
+                var intervals = new List<(DateTime From, DateTime To)>();
+
+                // Первый источник: уже подготовленные простои
+                if (CentersFixingTime.TryGetValue(center, out var first))
+                {
+                    intervals.AddRange(first
+                        .Where(x => x.Time > TimeSpan.Zero)
+                        .Select(x => (x.When, x.When + x.Time)));
+                }
+
+                // Второй источник: готовые нерабочие интервалы
+                if (additional.TryGetValue(center, out var second))
+                {
+                    intervals.AddRange(second
+                        .Where(x => x.to > x.from)
+                        .Select(x => (x.from, x.to)));
+                }
+
+                // Сортируем по началу интервала
+                var sorted = intervals
+                    .OrderBy(x => x.From)
+                    .ToArray();
+
+                var merged = new List<(
+                    DateTime When,
+                    TimeSpan Time,
+                    Smena Smena
+                )>();
+
+                foreach (var interval in sorted)
+                {
+                    if (merged.Count == 0)
+                    {
+                        merged.Add((
+                            interval.From,
+                            interval.To - interval.From,
+                            null
+                        ));
+
+                        continue;
+                    }
+
+                    var last = merged[^1];
+                    var lastTo = last.When + last.Time;
+
+                    // Пересекаются или соприкасаются
+                    if (interval.From <= lastTo)
+                    {
+                        var newTo = interval.To > lastTo
+                            ? interval.To
+                            : lastTo;
+
+                        merged[^1] = (
+                            last.When,
+                            newTo - last.When,
+                            null
+                        );
+                    }
+                    else
+                    {
+                        merged.Add((
+                            interval.From,
+                            interval.To - interval.From,
+                            null
+                        ));
+                    }
+                }
+
+                result.Add(center, merged);
+            }
+
+            CentersFixingTime = result.ToFrozenDictionary();
+        }
+        public void PrepareCentersFixingTime()
+        {
+            PostProcess_1();
+
+            MergeCentersFixingTime(NonWorkingIntervalsTemp);
+
+            var result = new Dictionary<Uco,
+                List<(DateTime When, TimeSpan Time, Smena Smena)>>();
+
+            var allCenters = CentersFixingTime.Keys
+                .Union(PreparedSmenas.Keys)
+                .Distinct();
+
+            foreach (var center in allCenters)
+            {
+                var fixing = CentersFixingTime.TryGetValue(center, out var fixingList)
+                    ? fixingList
+                    : new List<(DateTime When, TimeSpan Time, Smena Smena)>();
+
+                var smenas = PreparedSmenas.TryGetValue(center, out var smenaList)
+                    ? smenaList
+                    : new List<Smena>();
+
+                // 1. Нормализуем существующие интервалы недоступности
+
+                var fixingRanges = fixing
+                    .Where(x => x.Time > TimeSpan.Zero)
+                    .Select(x => (
+                        From: x.When,
+                        To: x.When + x.Time
+                    ))
+                    .ToList();
+
+                // 2. Нормализуем смены с учётом даты и ночных смен
+
+                var orderedSmenas = smenas
+                    .Select(s =>
+                    {
+                        var from = s.Date.Date + s.From;
+                        var to = s.Date.Date + s.To;
+
+                        if (to <= from)
+                            to = to.AddDays(1);
+
+                        return (
+                            From: from,
+                            To: to,
+                            Smena: s
+                        );
+                    })
+                    .OrderBy(x => x.From)
+                    .ToArray();
+
+                // 3. Формируем промежутки между сменами
+
+                var gaps = new List<(
+                    DateTime From,
+                    DateTime To,
+                    Smena Smena
+                )>();
+
+                for (int i = 0; i < orderedSmenas.Length - 1; i++)
+                {
+                    var current = orderedSmenas[i];
+                    var next = orderedSmenas[i + 1];
+
+                    if (next.From > current.To)
+                    {
+                        gaps.Add((
+                            current.To,
+                            next.From,
+                            current.Smena
+                        ));
+                    }
+                }
+
+                // 4. Собираем все временные границы
+
+                var points = fixingRanges
+                    .SelectMany(x => new[] { x.From, x.To })
+                    .Concat(gaps.SelectMany(x => new[] { x.From, x.To }))
+                    .Distinct()
+                    .OrderBy(x => x)
+                    .ToArray();
+
+                // 5. Формируем итоговые интервалы
+
+                var final = new List<(
+                    DateTime When,
+                    TimeSpan Time,
+                    Smena Smena
+                )>();
+
+                for (int i = 0; i < points.Length - 1; i++)
+                {
+                    var from = points[i];
+                    var to = points[i + 1];
+
+                    // Есть ли на этом участке исходный простой оборудования?
+                    bool isFixing = fixingRanges.Any(x =>
+                        x.From <= from && x.To >= to);
+
+                    Smena smena = null;
+
+                    if (!isFixing)
+                    {
+                        // Ищем промежуток между сменами
+                        smena = gaps
+                            .Where(x => x.From <= from && x.To >= to)
+                            .Select(x => x.Smena)
+                            .FirstOrDefault();
+                    }
+
+                    // Участок не относится ни к одному нерабочему интервалу
+                    if (!isFixing && smena == null)
+                        continue;
+
+                    // 6. Объединяем соседние интервалы с одинаковой сменой
+
+                    if (final.Count > 0)
+                    {
+                        var last = final[^1];
+
+                        if (last.When + last.Time == from && last.Smena == smena)
+                        {
+                            final[^1] = (last.When, last.Time + (to - from), smena);
+                            continue;
+                        }
+                    }
+
+                    final.Add((from, to - from, smena));
+                }
+
+                result.Add(center, final);
+            }
+
+            // 7. Сохраняем результат
+
+            CentersFixingTime = result.ToFrozenDictionary();
+        }
+
+        //public void ClearNonWorkingIntervals()
+        //{
+        //    //PreparedRCFixingData.Clear();
+        //    //CentersFixingTime.Clear();
+        //    CachedModellingsFullDurations.Clear();
+        //}
 
         internal FrozenDictionary<Uco, CachedInterval> PreparedRCFixingData;// = new(); // начало. Позволяет узнать, какой РЦ в какой интервал попал (либо какой будет следующий).
 
         // 0 - ремонт (черный тогда), 1 - нерабочее время (белый)
-        public FrozenDictionary<Uco, List<(DateTime When, TimeSpan Time, int Type)>> CentersFixingTime;// = new(/*new CodedObjectEqualityComparer()*/); // Список ремонтов для каждого из РЦ.
+        public FrozenDictionary<Uco, List<(DateTime When, TimeSpan Time, Smena Smena)>> CentersFixingTime;// = new(/*new CodedObjectEqualityComparer()*/); // Список ремонтов для каждого из РЦ.
 
         #region Калькулятор полной длительности любого интервала, с учетом обедов и ремонтов
 
         /// <summary>
         /// Кэшированные длительности, с учётом нерабочих интервалов. Зависят от РЦ, даты начала и длительности
         /// </summary>
-        ConcurrentDictionary<Uco,
-            ConcurrentDictionary<DateTime, // начало
-                ConcurrentDictionary<int, CachedInterval> // и интервал в зависимости от длительности моделирования
-                >
-            > CachedModellingsFullDurations = new();
+        //ConcurrentDictionary<Uco,
+        //    ConcurrentDictionary<DateTime, // начало
+        //        ConcurrentDictionary<int, CachedInterval> // и интервал в зависимости от длительности моделирования
+        //        >
+        //    > CachedModellingsFullDurations = new();
 
-        object lockerCachedModellingsFullDurations = new();
+        //object lockerCachedModellingsFullDurations = new();
         /// <summary>
         /// Получить интервал с полным временем (с учетом обедов и ремонтов), плюс следующий интервал, плюс все попавшие в меня интервалы
         /// </summary>

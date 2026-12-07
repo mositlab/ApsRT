@@ -15,7 +15,7 @@ namespace ApsRT.Core.Centers.Hoppers
         NeededHoppers = new[] { nameof(StagesHopper) })]
     internal class SmenasHopper : IHopperInterface
     {
-        CentersSmenasMasterData CentersSmenasMasterData;
+        WorkingIntervalsMasterData WorkingIntervalsMasterData;
 
         void IHopperInterface.ActionFile(string filename)
         {
@@ -24,13 +24,13 @@ namespace ApsRT.Core.Centers.Hoppers
 
         void IHopperInterface.AfterLoading()
         {
-            CentersSmenasMasterData.PostProcess();
+            WorkingIntervalsMasterData.PostProcessSmenas();
         }
 
         void IHopperInterface.BeforeAllLoading(Session.Session session, string[] filenames)
         {
-            CentersSmenasMasterData = session.MasterDataLinks.CentersSmenasMasterData;
-            CentersSmenasMasterData.ClearAll();
+            WorkingIntervalsMasterData = session.MasterDataLinks.WorkingIntervalsMasterData;
+            WorkingIntervalsMasterData.ClearSmenas();
         }
 
         void IHopperInterface.BeforeLoading(string filename, DataLoaderOptions options)
@@ -42,7 +42,7 @@ namespace ApsRT.Core.Centers.Hoppers
         {
             var model = new SmenaDataLoaderModel();
             model.LoadFromDataRecord(data, options);
-            CentersSmenasMasterData.AddSmena(model);
+            WorkingIntervalsMasterData.AddSmena(model);
         }
     }
 }

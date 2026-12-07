@@ -295,6 +295,8 @@ namespace ApsRT.Core.Session
 
             MasterDataLinks.StagesMasterData.EnsureGPTaraMaxWindingsFlag();
 
+            MasterDataLinks.WorkingIntervalsMasterData.PrepareCentersFixingTime(); // Обеды и смены запоминаем
+
             if (DataErrors.TryOutputDataErrors())
             {
                 if (SessionOptions.IsSilent)

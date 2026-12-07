@@ -20,20 +20,6 @@ namespace ApsRT.Core.Centers.Hoppers
 
         WorkingIntervalsMasterData WorkingIntervalsMasterData;
 
-        Dictionary<Uco, List<(DateTime from, DateTime to)>> WorkingIntervalsTemp = new();
-
-        void LoadLunchTime(Uco Center, DateTime from, DateTime to)
-        {
-            if (WorkingIntervalsTemp.ContainsKey(Center))
-            {
-                WorkingIntervalsTemp[Center].Add((from, to));
-            }
-            else
-            {
-                WorkingIntervalsTemp.Add(Center, new() { (from, to) });
-            }
-        }
-
         void IHopperInterface.ActionFile(string filename)
         {
 
@@ -41,33 +27,13 @@ namespace ApsRT.Core.Centers.Hoppers
 
         void IHopperInterface.AfterLoading()
         {
-            Dictionary<Uco, List<(DateTime When, TimeSpan Time, int Type)>> WorkingIntervalsTemp2 = new();
-            foreach (var unSortedCenter in WorkingIntervalsTemp)
-            {
-                var center = unSortedCenter.Value.OrderBy(x => x.from).ToArray();
-                for (var i = 0; i < center.Length - 1; i++)
-                {
-                    var start = center[i].to;
-                    var end = center[i + 1].from;
-                    var span = end - start;
-                    if (WorkingIntervalsTemp2.TryGetValue(unSortedCenter.Key, out var list))
-                    {
-                        list.Add((start, span, 1));
-                    }
-                    else
-                    {
-                        WorkingIntervalsTemp2.Add(unSortedCenter.Key, new() { (start, span, 1) });
-                    }
-                }
-            }
-            WorkingIntervalsMasterData.CentersFixingTime = WorkingIntervalsTemp2.ToFrozenDictionary();
-            WorkingIntervalsTemp = null;
+
         }
 
         void IHopperInterface.BeforeAllLoading(Session.Session session, string[] filenames)
         {
             WorkingIntervalsMasterData = session.MasterDataLinks.WorkingIntervalsMasterData;
-            WorkingIntervalsMasterData.ClearAll();
+            //WorkingIntervalsMasterData.ClearNonWorkingIntervals();
         }
 
         void IHopperInterface.BeforeLoading(string filename, DataLoaderOptions options)
@@ -79,7 +45,7 @@ namespace ApsRT.Core.Centers.Hoppers
         {
             var model = new WorkingIntervalDataLoaderModel();
             model.LoadFromDataRecord(data, options);
-            LoadLunchTime(model.CenterName, model.Start, model.End);
+            WorkingIntervalsMasterData.LoadWorkingTime(model.CenterName, model.Start, model.End);
         }
     }
 }

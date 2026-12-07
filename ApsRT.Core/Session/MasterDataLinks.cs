@@ -28,7 +28,6 @@ namespace ApsRT.Core.Session
             RechangesMasterData = new RechangesMasterData(SessionLink);
             AdditionalConditionsMasterData = new AdditionalConditionsMasterData(SessionLink);
             WorkingIntervalsMasterData = new WorkingIntervalsMasterData(SessionLink);
-            CentersSmenasMasterData = new CentersSmenasMasterData(SessionLink);
             ParallelPlanningMasterData = new ParallelPlanningMasterData(SessionLink);
             TarasMasterData = new TarasMasterData(SessionLink);
             StagesMasterData = new StagesMasterData(SessionLink);
@@ -57,7 +56,6 @@ namespace ApsRT.Core.Session
         public CentersMasterData CentersMasterData { get; set; }
         public ParallelPlanningMasterData ParallelPlanningMasterData { get; set; }
         public WorkingIntervalsMasterData WorkingIntervalsMasterData { get; set; }
-        public CentersSmenasMasterData CentersSmenasMasterData { get; set; }
 
         /// <summary>
         /// НСИ "Переналадки"
