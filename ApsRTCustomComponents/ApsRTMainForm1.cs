@@ -1532,7 +1532,11 @@ namespace ApsRTCustomComponents
                             var start = dateTime + offset;
 
                             if (intervalForOp.CatchedIntervals != null && intervalForOp.CatchedIntervals.Length > 0)
-                                duration = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, start, (int)duration.TotalSeconds, intervalForOp.CatchedIntervals.First()).Duration;
+                            {
+                                var durationData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, start, (int)duration.TotalSeconds, intervalForOp.CatchedIntervals.First(), true);
+                                duration = durationData.interval.Duration;
+                                start = durationData.newStart;
+                            }
 
                             //if (intervalForOp.CatchedIntervals != null)
                             //    foreach (var lunch in intervalForOp.CatchedIntervals)

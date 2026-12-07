@@ -427,64 +427,67 @@ namespace ApsRT.Core.Centers.MasterData
         /// <param name="start">начало интервала</param>
         /// <param name="duration">сколько длится</param>
         /// <returns>Интервал с информацией о попавших в него обедах и ремонтах (они включаются в длительность)</returns>
-        public CachedInterval GetDurationWithNonWorkingIntervals(Uco RC, DateTime start, int duration, int startSearchFrom)
+        public (CachedInterval interval, DateTime newStart) GetDurationWithNonWorkingIntervals(Uco RC, DateTime start, int duration, int startSearchFrom, bool CanBeMoved)
         {
-            //if (start.TimeOfDay.Hours == 23)
-            //{
-            //    ;
-            //}
-            if (startSearchFrom == -1 || CentersFixingTime == null || !CentersFixingTime.TryGetValue(RC, out var list) || startSearchFrom >= list.Count) return new CachedInterval(TimeSpan.FromSeconds(duration), null, -1/*, -1*/);
+            if (startSearchFrom == -1 || CentersFixingTime == null || !CentersFixingTime.TryGetValue(RC, out var list) || startSearchFrom >= list.Count) return (new CachedInterval(TimeSpan.FromSeconds(duration), null, -1/*, -1*/), start);
 
-            //try
-            //{
-            //    if (CachedModellingsFullDurations.TryGetValue(RC, out var dic1)
-            //        && dic1 != null
-            //        && dic1.TryGetValue(start, out var durs)
-            //        && durs != null
-            //        && durs.TryGetValue(duration, out var res)) return res;
-            //}
-            //catch (Exception ex)
-            //{
-            //    ;
-            //}
-
-            DateTime currentEnd = start.AddSeconds(duration);
+            //var newStart = start;
             List<int> catchedIntervals = new List<int>();
-            int next = list.Count;
-            for (int i = startSearchFrom; i < list.Count; i++)
+
+            bool NeedToCalc = true;
+            int next = list.Count; // Пока начинаем с этого
+
+            DateTime currentEnd;
+
+            do
             {
-                //if (i >= list.Count) break; // Уже не попаду никуда
-                var interval = list[i];
-                var intervalEnd = interval.When + interval.Time;
-                if (start > intervalEnd) continue; // Если этот интервал закончился раньше меня, то очевидно он не сможет попасть ко мне
-
-                if (currentEnd < interval.When)
+                currentEnd = start.AddSeconds(duration); // В любом цикле начинаем отсюда
+                for (int i = startSearchFrom; i < list.Count; i++)
                 {
-                    next = i;
-                    break; // Уже не надо.
+                    //if (i >= list.Count) break; // Уже не попаду никуда
+                    var interval = list[i];
+                    var intervalEnd = interval.When + interval.Time;
+                    if (start > intervalEnd) continue; // Если этот интервал закончился раньше меня, то очевидно он не сможет попасть ко мне
+
+                    if (currentEnd < interval.When)
+                    {
+                        next = i;
+                        NeedToCalc = false;
+                        break; // Уже не надо.
+                    }
+
+                    if (currentEnd >= interval.When)
+                    {
+                        if (CanBeMoved && interval.Smena != null)
+                            // Надо ещё проверить, если есть след промежуток, и он тоже смена, у них время должно не совпадать
+                            //&& (i == list.Count - 1 // Вариант первый - след смены просто НЕТ
+                            //||
+                            //(list[i + 1].Smena != null && Math.Abs(interval.))))
+                        {
+                            // Это целая нерабочая смена, нужно двигать всё
+                            start = interval.When + interval.Time;
+                            startSearchFrom = i + 1; // Мы начнём со следующего 
+                            break; // Сбрасываем цикл
+                        }
+                        else
+                        {
+                            currentEnd = currentEnd.Add(interval.Time);
+                        }
+                        catchedIntervals.Add(i);
+                        next = i + 1; // Сохраняем следующий интервал
+                    }
+
                 }
 
-                if (currentEnd >= interval.When)
-                {
-                    currentEnd = currentEnd.Add(interval.Time);
-                    catchedIntervals.Add(i);
-                    next = i + 1; // Сохраняем следующий интервал
-                }
+
 
             }
+            while (NeedToCalc);
+
 
             var finalInterval = new CachedInterval(currentEnd - start, catchedIntervals, next);
 
-            //lock (lockerCachedModellingsFullDurations)
-            //{
-            //    CachedModellingsFullDurations.TryAdd(RC, new());
-            //    var rcs = CachedModellingsFullDurations[RC];
-            //    rcs.TryAdd(start, new());
-            //    var durations = rcs[start];
-            //    durations.TryAdd(duration, finalInterval);
-            //}
-
-            return finalInterval;
+            return (finalInterval, start);
         }
 
         #endregion

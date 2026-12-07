@@ -953,7 +953,11 @@ namespace ApsRT.Core.Session
                         //}
 
                         if (intervalForOp.CatchedIntervals != null && intervalForOp.CatchedIntervals.Length > 0)
-                            duration = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, start, (int)duration.TotalSeconds, intervalForOp.CatchedIntervals.First()).Duration;
+                        {
+                            var durationData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, start, (int)duration.TotalSeconds, intervalForOp.CatchedIntervals.First(), true);
+                            duration = durationData.interval.Duration;
+                            start = durationData.newStart;
+                        }
 
                         var ord = operLoc.OrderLink.OrderID.Object.Label.Length > 0 ? operLoc.OrderLink.OrderID.Object.ToString() : "нет";
                         var gp = operLoc.OrderLink.OrderID.Object.Label.Length > 0 ? operLoc.OrderLink.OrderID.Version.ToString() : "---";
@@ -1033,7 +1037,7 @@ namespace ApsRT.Core.Session
 
 
                         if (r.Value.Interval.CatchedIntervals != null && r.Value.Interval.CatchedIntervals.Length > 0)
-                            secondsNow = (int)NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ALL[r.Key].Center, start, secondsNow, r.Value.Interval.CatchedIntervals.First()).Duration.TotalSeconds;
+                            secondsNow = (int)NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ALL[r.Key].Center, start, secondsNow, r.Value.Interval.CatchedIntervals.First(), false).interval.Duration.TotalSeconds;
 
                         //if (r.Value.Interval.CatchedIntervals != null)
                         //    foreach (var lunch in r.Value.Interval.CatchedIntervals)

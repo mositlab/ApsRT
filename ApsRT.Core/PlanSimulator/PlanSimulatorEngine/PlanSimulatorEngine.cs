@@ -216,10 +216,13 @@ namespace ApsRT.Core.PlanSimulator.PlanSimulatorEngine
                 Этого достаточно, чтобы начать расчёт, как надо подвинуть операцию, и как изменится LongestMod
                  */
 
-                var intervalHere = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ChoosenCenter, centGlobalStruct.LastDate, (int)LongestMod.TotalSeconds, centGlobalStruct.NextNonWorkingInterval);
+                var intervalHereData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ChoosenCenter, centGlobalStruct.LastDate, (int)LongestMod.TotalSeconds, centGlobalStruct.NextNonWorkingInterval, true);
+
+                // Вставляем новый старт, если требуется
+                centGlobalStruct.LastDate = intervalHereData.newStart;
 
                 // Вставляем собственно моделирование
-                centGlobalStruct.LastDate += intervalHere.Duration;
+                centGlobalStruct.LastDate += intervalHereData.interval.Duration;
                 var lastDateFinally = centGlobalStruct.LastDate;
 
                 PlanSimulatorCenterData binaryCopy = resultToFill.FirstStagesAdditionalInfos != null ? centGlobalStruct.Copy() : null;
@@ -236,7 +239,7 @@ namespace ApsRT.Core.PlanSimulator.PlanSimulatorEngine
                         resultToFill.TaraRedutantUsage += (centGlobalStruct.LastDate - dates.MinValue).TotalDays / MOD.FirstOperJust.Level;
 
                     // Попробуем заполнить длительности центров, если надо
-                    centGlobalStruct.OpersTime += intervalHere.Duration;
+                    centGlobalStruct.OpersTime += intervalHereData.interval.Duration;
 
                     // Попробуем заполнить даты начала, если надо
                     if (resultToFill.FirstStagesStartDate != null)
@@ -245,7 +248,7 @@ namespace ApsRT.Core.PlanSimulator.PlanSimulatorEngine
                     MOD.DateOfStart[PoolIndex] = centGlobalStruct.LastStartDate;
 
                     // Попробуем заполнить интервалы длительностей, если надо
-                    if (resultToFill.FirstStagesFullDurations != null) resultToFill.FirstStagesFullDurations.TryAdd(firstID, intervalHere);
+                    if (resultToFill.FirstStagesFullDurations != null) resultToFill.FirstStagesFullDurations.TryAdd(firstID, intervalHereData.interval);
 
                     MOD.DateOfEnd[PoolIndex] = lastDateFinally;
 
@@ -269,7 +272,7 @@ namespace ApsRT.Core.PlanSimulator.PlanSimulatorEngine
                 if (resultToFill.GlobalPlanEndDate < lastDateFinally) resultToFill.GlobalPlanEndDate = lastDateFinally;
 
                 // Следующий интервал теперь такой
-                centGlobalStruct.NextNonWorkingInterval = intervalHere.NextInterval;
+                centGlobalStruct.NextNonWorkingInterval = intervalHereData.interval.NextInterval;
 
                 // Смотрим на "доп. условия"
                 if (centerGlobalData.HasAdditionalActions && operationA != null)
@@ -421,7 +424,7 @@ namespace ApsRT.Core.PlanSimulator.PlanSimulatorEngine
                     Этого достаточно, чтобы начать расчёт, как надо подвинуть операцию, и как изменится rechangeDuration
                      */
 
-                    var intervalHereLoc = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ChoosenCenter, centGlobalStruct.LastDate, rechangeDuration, centGlobalStruct.NextNonWorkingInterval);
+                    var intervalHereLoc = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ChoosenCenter, centGlobalStruct.LastDate, rechangeDuration, centGlobalStruct.NextNonWorkingInterval, false).interval;
 
                     // Вставляем переналадку
                     AlreadyFillRechanges(centGlobalStruct, rechange, intervalHereLoc, resultToFill, nextStageID, lastStageID);
