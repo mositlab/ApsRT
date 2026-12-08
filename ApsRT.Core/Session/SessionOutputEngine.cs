@@ -933,14 +933,18 @@ namespace ApsRT.Core.Session
                         fileN++;
                     }
 
-                    TimeSpan offset = new TimeSpan();
+                    //TimeSpan offset = new TimeSpan();
                     int currentRank = currMod.Ranks[PoolIndex];//dataForHelp.FirstStagesRanks[firstID];
                     var intervalForOp = dataForHelp.FirstStagesFullDurations[firstID];
+
+                    int? nextInterval = null;
+
+                    DateTime operStart = dateTime;
                     for (int op = 0; op < currMod.StagesAsNormal.Count; op++)
                     {
                         var operLoc = currMod.StagesAsNormal[op];
                         var duration = TimeSpan.FromSeconds(operLoc.GetDuration(blockRC)) * currMod.TimeK[blockRC];
-                        var start = dateTime + offset;
+                        //var start = dateTime + offset;
 
                         //if (intervalForOp.CatchedIntervals != null)
                         //foreach (var lunch in intervalForOp.CatchedIntervals)
@@ -954,17 +958,19 @@ namespace ApsRT.Core.Session
 
                         if (intervalForOp.CatchedIntervals != null && intervalForOp.CatchedIntervals.Length > 0)
                         {
-                            var durationData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, start, (int)duration.TotalSeconds, intervalForOp.CatchedIntervals.First(), true);
+                            nextInterval ??= intervalForOp.CatchedIntervals.First();
+                            var durationData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, operStart, (int)duration.TotalSeconds, nextInterval.Value, true);
                             duration = durationData.interval.Duration;
-                            start = durationData.newStart;
+                            operStart = durationData.newStart;
+                            nextInterval = durationData.interval.NextInterval;
                         }
 
                         var ord = operLoc.OrderLink.OrderID.Object.Label.Length > 0 ? operLoc.OrderLink.OrderID.Object.ToString() : "нет";
                         var gp = operLoc.OrderLink.OrderID.Object.Label.Length > 0 ? operLoc.OrderLink.OrderID.Version.ToString() : "---";
                         var finastr = $"{fileN};" +
                             $"Операция;" +
-                            $"{start:G};" +
-                            $"{start + duration:G};" +
+                            $"{operStart:G};" +
+                            $"{operStart + duration:G};" +
                             $"{duration:G};" +
                             $"{(int)duration.TotalSeconds};" +
                             $"{operLoc.Index};" +
@@ -999,7 +1005,7 @@ namespace ApsRT.Core.Session
                         rangesManual.WriteLine(finastr);
                         fileN++;
                         currentRank++;
-                        offset = offset.Add(duration);
+                        operStart = operStart.Add(duration);
                     }
 
                 }

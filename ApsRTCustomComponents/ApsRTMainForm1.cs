@@ -1519,23 +1519,28 @@ namespace ApsRTCustomComponents
                             //Diagram.DrawChart();
                         }
 
-                        TimeSpan offset = new TimeSpan();
+                        //TimeSpan offset = new TimeSpan();
                         int currentRank = currMod.Ranks[PoolIndex];//dataForHelp.FirstStagesRanks[firstID];
                         var intervalForOp = dataForHelp.FirstStagesFullDurations[firstID];
 
+                        int? nextInterval = null;
+
+                        DateTime operStart = dateTime;
 
                         for (int op = 0; op < currMod.StagesAsNormal.Count; op++)
                         {
                             var operLoc = currMod.StagesAsNormal[op];
                             var operLoc2 = currMod.Stages[op];
                             var duration = TimeSpan.FromSeconds(operLoc.GetDuration(blockRC)) * currMod.TimeK[blockRC];
-                            var start = dateTime + offset;
+                            //var start = dateTime + offset;
 
                             if (intervalForOp.CatchedIntervals != null && intervalForOp.CatchedIntervals.Length > 0)
                             {
-                                var durationData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, start, (int)duration.TotalSeconds, intervalForOp.CatchedIntervals.First(), true);
+                                nextInterval ??= intervalForOp.CatchedIntervals.First();
+                                var durationData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(blockRC, operStart, (int)duration.TotalSeconds, nextInterval.Value, true);
                                 duration = durationData.interval.Duration;
-                                start = durationData.newStart;
+                                operStart = durationData.newStart;
+                                nextInterval = durationData.interval.NextInterval;
                             }
 
                             //if (intervalForOp.CatchedIntervals != null)
@@ -1551,7 +1556,7 @@ namespace ApsRTCustomComponents
                             var orderlink = operLoc.OrderLink;
                             var ordern = orderlink.OrderID;
                             // Вывод на диаграмму Ганта
-                            var bar = new GanttChart.Bar(start, start + duration,
+                            var bar = new GanttChart.Bar(operStart, operStart + duration,
                             (operLoc.IsLast ? Color.Yellow : (parallelCount > 1 ? Color.DarkGreen : Colors.MOSITLAB_BLUE)), Colors.MOSITLAB_BLUE_DARK,
                             $"Операция {operLoc.Index} ({operLoc.GUID}) (вид: {operLoc.OperationVid})" +
                             ((operLoc.Center == blockRC) ? "" : $"\r\nСтандартный РЦ: {operLoc.Center}") +
@@ -1560,6 +1565,7 @@ namespace ApsRTCustomComponents
                             $"\r\nИндекс блока: {currMod.BlockLink.BlockIndex[PoolIndex]}" +
                             $"\r\nDyn: {currMod.BlockLink.NeedsToBeFirst}; {currMod.BlockLink.SumTimeToPrevs}; {currMod.BlockLink.ProstoiOnNextStages}" +
                             (operLoc.PrevDateTime.HasValue ? $"\r\nПред. время: {operLoc.PrevDateTime.Value} + {(MIN_DATE_TIME_AFTER_FIX - prevTimeDelta.Value)} = {operLoc.PrevDateTime.Value.Add(MIN_DATE_TIME_AFTER_FIX - prevTimeDelta.Value)}" : "") +
+                            $"\r\nСлед интервал: {nextInterval}" +
                             $"\r\nGUID партии: {operLoc.GetOrderOrPartiaCode()}" +
                             $"\r\nНоменклатура: {operLoc.Nomenklature}" +
                             //(centerGlobalData.ParallelModelling ? $"\r\n*Сокращённая" : "") +
@@ -1610,13 +1616,13 @@ namespace ApsRTCustomComponents
 
 
                             currentRank++;
-                            offset = offset.Add(duration);
+                            operStart = operStart.Add(duration);
                         }
 
-                        if (Math.Abs((offset - intervalForOp.Duration).TotalSeconds) > 1)
-                        {
-                            ;
-                        }
+                        //if (Math.Abs((offset - intervalForOp.Duration).TotalSeconds) > 1)
+                        //{
+                        //    ;
+                        //}
                     }
                 }
             }

@@ -1,5 +1,6 @@
 ﻿using ApsRT.Core.Centers.Hoppers;
 using ApsRT.Core.Planning;
+using ApsRT.Core.Session;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static ApsRT.Core.Centers.MasterData.WorkingIntervalsMasterData;
 using Uco = UniversalPack.Common.CodedObject<System.Guid, string>;
 
 namespace ApsRT.Core.Centers.MasterData
@@ -168,7 +170,7 @@ namespace ApsRT.Core.Centers.MasterData
                 }
             }
             CentersFixingTime = WorkingIntervalsTemp2.ToFrozenDictionary();
-            WorkingIntervalsTemp = null;
+            //WorkingIntervalsTemp = null;
         }
 
         public void MergeCentersFixingTime(Dictionary<Uco, List<(DateTime from, DateTime to)>> additional)
@@ -255,7 +257,7 @@ namespace ApsRT.Core.Centers.MasterData
 
             CentersFixingTime = result.ToFrozenDictionary();
         }
-        public void PrepareCentersFixingTime()
+        public void PrepareCentersFixingTime(DateTime until)
         {
             PostProcess_1();
 
@@ -308,6 +310,27 @@ namespace ApsRT.Core.Centers.MasterData
                     .OrderBy(x => x.From)
                     .ToArray();
 
+                // Если смен нет, оставляем обычную обработку
+                if (orderedSmenas.Length > 0)
+                {
+                    var last = orderedSmenas[^1];
+
+                    // Последняя смена закончилась раньше даты ограничения
+                    if (last.To < until)
+                    {
+                        result.Add(center, new()
+                        {
+                            (
+                                last.To,
+                                until - last.To,
+                                last.Smena
+                            )
+                        });
+
+                        continue;
+                    }
+                }
+
                 // 3. Формируем промежутки между сменами
 
                 var gaps = new List<(
@@ -357,16 +380,17 @@ namespace ApsRT.Core.Centers.MasterData
                     bool isFixing = fixingRanges.Any(x =>
                         x.From <= from && x.To >= to);
 
-                    Smena smena = null;
+                    //Smena smena = null;
 
-                    if (!isFixing)
-                    {
-                        // Ищем промежуток между сменами
-                        smena = gaps
-                            .Where(x => x.From <= from && x.To >= to)
-                            .Select(x => x.Smena)
-                            .FirstOrDefault();
-                    }
+                    //if (!isFixing)
+                    //{
+                    //}
+
+                    // Ищем промежуток между сменами
+                    var smena = gaps
+                        .Where(x => x.From <= from && x.To >= to)
+                        .Select(x => x.Smena)
+                        .FirstOrDefault();
 
                     // Участок не относится ни к одному нерабочему интервалу
                     if (!isFixing && smena == null)
@@ -384,6 +408,11 @@ namespace ApsRT.Core.Centers.MasterData
                             continue;
                         }
                     }
+
+                    //if (center.Label == "EEL-40" && from.Date.Year == 2026 && from.Date.Month == 12 && from.Date.Day == 15)
+                    //{
+                    //    ;
+                    //}
 
                     final.Add((from, to - from, smena));
                 }
@@ -449,7 +478,7 @@ namespace ApsRT.Core.Centers.MasterData
                     //if (i >= list.Count) break; // Уже не попаду никуда
                     var interval = list[i];
                     var intervalEnd = interval.When + interval.Time;
-                    if (start > intervalEnd) continue; // Если этот интервал закончился раньше меня, то очевидно он не сможет попасть ко мне
+                    if (start >= intervalEnd) continue; // Если этот интервал закончился раньше меня, то очевидно он не сможет попасть ко мне
 
                     if (currentEnd < interval.When)
                     {
@@ -459,6 +488,9 @@ namespace ApsRT.Core.Centers.MasterData
 
                     if (currentEnd >= interval.When)
                     {
+                        catchedIntervals.Add(i);
+                        var N = i;
+                        next = N + 1; // Сохраняем следующий интервал
                         if (CanBeMoved && interval.Smena != null)
                             // Надо ещё проверить, если есть след промежуток, и он тоже смена, у них время должно не совпадать
                             //&& (i == list.Count - 1 // Вариант первый - след смены просто НЕТ
@@ -467,7 +499,7 @@ namespace ApsRT.Core.Centers.MasterData
                         {
                             // Это целая нерабочая смена, нужно двигать всё
                             start = interval.When + interval.Time;
-                            startSearchFrom = i + 1; // Мы начнём со следующего 
+                            startSearchFrom = N + 1; // Мы начнём со следующего 
                             NeedToCalc = true;
                             break; // Сбрасываем цикл
                         }
@@ -475,8 +507,6 @@ namespace ApsRT.Core.Centers.MasterData
                         {
                             currentEnd = currentEnd.Add(interval.Time);
                         }
-                        catchedIntervals.Add(i);
-                        next = i + 1; // Сохраняем следующий интервал
                         //if (next == list.Count) NeedToCalc = false;
                     }
 
@@ -583,6 +613,11 @@ namespace ApsRT.Core.Centers.MasterData
 
         internal void PrepareCentersForMinDataTime(IEnumerable<Uco> centers_choosen, DateTime MinAcceptableDate)
         {
+
+
+            PrepareCentersFixingTime(MinAcceptableDate.AddDays(SessionLink.SessionOptions.MaxDaysToSmenasEnd)); // Обеды и смены запоминаем в первую очередь
+
+
             PreparedRCFixingData = centers_choosen.ToFrozenDictionary(x => x, x => CheckIfCatchedNonWorkingIntervalCached(x, MinAcceptableDate, 0));
             //PreparedRCFixingData.Clear();
             //var TM = /*SessionLink.MasterDataLinks.StagesMasterData.*/MinAcceptableDate;//FIXED_START_TIME.HasValue ? FIXED_START_TIME.Value : MIN_DATE_TIME_AFTER_FIX;
