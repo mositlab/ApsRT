@@ -219,10 +219,10 @@ namespace ApsRT.Core.PlanSimulator.PlanSimulatorEngine
                 var intervalHereData = NonWorkingIntervalsMasterData.GetDurationWithNonWorkingIntervals(ChoosenCenter, centGlobalStruct.LastDate, (int)LongestMod.TotalSeconds, centGlobalStruct.NextNonWorkingInterval, true);
 
                 // LastDate - это последняя занятая дата, а LastStartDate - это последняя дата начала
-                var delta = intervalHereData.newStart - centGlobalStruct.LastDate;
+                var delta = intervalHereData.newStart - centGlobalStruct.LastStartDate;
 
                 // Вставляем новый старт, если требуется
-                centGlobalStruct.LastDate = intervalHereData.newStart;
+                centGlobalStruct.LastStartDate = intervalHereData.newStart;
 
                 // Вставляем собственно моделирование
                 centGlobalStruct.LastDate += delta + intervalHereData.interval.Duration;

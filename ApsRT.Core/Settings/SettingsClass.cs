@@ -166,6 +166,9 @@ namespace ApsRT.Core.Settings
         public double PossibleDeadlineOffsetInHours { get; set; }
 
         [JsonProperty]
+        public double MaxDaysToSmenasEnd { get; set; }
+
+        [JsonProperty]
         public FormTheme CurrentTheme { get; set; }
 
 

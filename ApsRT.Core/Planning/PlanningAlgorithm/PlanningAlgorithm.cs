@@ -322,7 +322,7 @@ namespace ApsRT.Core.Planning.PlanningAlgorithm
             SessionLink.AssignedLogger.LogQueue.Enqueue(count1 + "\r\n");
 
             // Фильтр этапчиков
-            stages = stages.Where(x => x != null && !x.ClosedByZadels && !x.IsVolokno).ToList();
+            stages = stages.Where(x => x != null && !x.ClosedByZadels && !x.IsVolokno/* && !x.Subdivision.Label.Contains("ПМК")*/).ToList();
 
             if (stages.Count == 0)
             {

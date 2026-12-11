@@ -263,6 +263,8 @@ namespace ApsRT.Core.Centers.MasterData
 
             MergeCentersFixingTime(NonWorkingIntervalsTemp);
 
+            if (PreparedSmenas == null) return;
+
             var result = new Dictionary<Uco,
                 List<(DateTime When, TimeSpan Time, Smena Smena)>>();
 
@@ -486,7 +488,7 @@ namespace ApsRT.Core.Centers.MasterData
                         break; // Уже не надо.
                     }
 
-                    if (currentEnd >= interval.When)
+                    if (currentEnd > interval.When) // было >=
                     {
                         catchedIntervals.Add(i);
                         var N = i;
@@ -615,7 +617,7 @@ namespace ApsRT.Core.Centers.MasterData
         {
 
 
-            PrepareCentersFixingTime(MinAcceptableDate.AddDays(SessionLink.SessionOptions.MaxDaysToSmenasEnd)); // Обеды и смены запоминаем в первую очередь
+            PrepareCentersFixingTime(MinAcceptableDate.AddDays(SessionLink.SettingsController.CurrentSettings.MaxDaysToSmenasEnd)); // Обеды и смены запоминаем в первую очередь
 
 
             PreparedRCFixingData = centers_choosen.ToFrozenDictionary(x => x, x => CheckIfCatchedNonWorkingIntervalCached(x, MinAcceptableDate, 0));

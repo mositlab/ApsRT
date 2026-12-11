@@ -307,6 +307,11 @@ namespace ApsRT.Core.Partias.PartiasGeneratorEngine
             if (!enumerator.MoveNext())
                 return Enumerable.Empty<T>();
 
+            if (enumerator.Current == null)
+            {
+                return Enumerable.Empty<T>();
+            }
+
             // Начинаем с первой коллекции
             var hashSet = new HashSet<T>(enumerator.Current);
 

@@ -31,8 +31,6 @@ namespace ApsRT.Core.Session
         public double? DesiredPercent = null;
         public string DesiredSettingsPath = null;
 
-        public float MaxDaysToSmenasEnd = 7;
-
         public SessionOptionsLoaded SessionOptionsLoaded { get; set; }
 
         /// <summary>
